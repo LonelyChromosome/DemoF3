@@ -1,8 +1,46 @@
+import 'dart:async';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('QldtEngine', () {
+    test('serializes all sync sources through one engine lock', () async {
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final first = QldtEngine.runExclusive(
+        source: 'first_login',
+        operation: () async {
+          entered.complete();
+          await release.future;
+        },
+      );
+      await entered.future;
+
+      final second = await QldtEngine.runExclusive(
+        source: 'pull_to_refresh',
+        operation: () async {},
+      );
+      expect(second, isFalse);
+      expect(QldtEngine.hasActiveOperation, isTrue);
+      expect(QldtEngine.activeOperation, 'first_login');
+
+      release.complete();
+      expect(await first, isTrue);
+      expect(QldtEngine.hasActiveOperation, isFalse);
+      expect(QldtEngine.activeOperation, isNull);
+    });
+
+    test('releases the global sync lock after a failed operation', () async {
+      await expectLater(
+        QldtEngine.runExclusive(
+          source: 'account_sync',
+          operation: () async => throw StateError('expected'),
+        ),
+        throwsStateError,
+      );
+      expect(QldtEngine.hasActiveOperation, isFalse);
+    });
+
     test('recognizes the portal origin without depending on its page path', () {
       final engine = QldtEngine();
 
