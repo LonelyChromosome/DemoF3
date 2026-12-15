@@ -325,7 +325,7 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
   String? _pendingRegistrationRaw;
   String? _failureDiagnosticsJson;
   final List<String> _scheduleStages = <String>[];
-  final QldtEngine _engine = QldtEngine();
+  final QldtEngine _engine = QldtEngine.shared;
   int? _engineRunId;
   int _syncEpoch = 0;
   int _registrationCompletionEpoch = -1;
