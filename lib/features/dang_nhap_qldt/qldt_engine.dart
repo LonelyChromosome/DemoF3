@@ -120,10 +120,12 @@ final class QldtEngine {
         to == QldtEnginePhase.waitingForPortal ||
             to == QldtEnginePhase.fetchingRegistration,
       QldtEnginePhase.fetchingRegistration =>
-        to == QldtEnginePhase.fetchingSchedule ||
+        to == QldtEnginePhase.checkingSession ||
+            to == QldtEnginePhase.fetchingSchedule ||
             to == QldtEnginePhase.verifying,
       QldtEnginePhase.fetchingSchedule =>
-        to == QldtEnginePhase.verifying,
+        to == QldtEnginePhase.checkingSession ||
+            to == QldtEnginePhase.verifying,
       QldtEnginePhase.verifying =>
         to == QldtEnginePhase.committing,
       QldtEnginePhase.committing => false,
