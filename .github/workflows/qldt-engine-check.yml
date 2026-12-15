@@ -47,18 +47,53 @@ jobs:
             test/tracuu_api_test.dart \
             test/semester_sync_test.dart \
             test/semester_retention_test.dart
-      - name: Build debug APK
+      - name: Isolate test package from installed BPA
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          original_id = 'applicationId = "vn.edu.phenikaa.better_phenikaa_schedule"'
+          original_label = 'manifestPlaceholders["appLabel"] = "Better Phenikaa App"'
+          assert source.count(original_id) == 1
+          assert source.count(original_label) == 1
+          source = source.replace(
+              original_id,
+              'applicationId = "vn.edu.phenikaa.better_phenikaa_schedule.qldtengine.test"',
+          )
+          source = source.replace(
+              original_label,
+              'manifestPlaceholders["appLabel"] = "BPA QLĐT Engine Test"',
+          )
+          path.write_text(source)
+          PY
+      - name: Build ARM64 profile APK
         run: |
           for attempt in 1 2 3; do
-            if flutter build apk --debug; then exit 0; fi
+            if flutter build apk --profile --target-platform android-arm64; then
+              mkdir -p dist
+              cp build/app/outputs/flutter-apk/app-profile.apk dist/BPA-QLDT-Engine-Test.apk
+              sha256sum dist/BPA-QLDT-Engine-Test.apk > dist/SHA256SUMS
+              exit 0
+            fi
             if [ "$attempt" -lt 3 ]; then sleep $((attempt * 30)); fi
           done
           exit 1
-      - name: Upload debug APK
+      - name: Verify isolated install package
+        run: |
+          set -euo pipefail
+          aapt_bin="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt | sort -V | tail -n 1)"
+          signer="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)"
+          "$signer" verify dist/BPA-QLĐT-Engine-Test.apk
+          "$aapt_bin" dump badging dist/BPA-QLĐT-Engine-Test.apk | grep -F "package: name='vn.edu.phenikaa.better_phenikaa_schedule.qldtengine.test'"
+          "$aapt_bin" dump badging dist/BPA-QLĐT-Engine-Test.apk | grep -F "application-label:'BPA QLĐT Engine Test'"
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: qldt-engine-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: qldt-engine-arm64-test-apk
+          path: |
+            dist/BPA-QLĐT-Engine-Test.apk
+            dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
       - name: Compile Android and run native unit tests
