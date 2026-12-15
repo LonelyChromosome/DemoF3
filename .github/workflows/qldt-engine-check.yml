@@ -87,15 +87,15 @@ jobs:
           set -euo pipefail
           aapt_bin="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt | sort -V | tail -n 1)"
           signer="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort -V | tail -n 1)"
-          "$signer" verify dist/BPA-QLĐT-Engine-Test.apk
-          "$aapt_bin" dump badging dist/BPA-QLĐT-Engine-Test.apk | grep -F "package: name='vn.edu.phenikaa.better_phenikaa_schedule.qldtengine.test'"
-          "$aapt_bin" dump badging dist/BPA-QLĐT-Engine-Test.apk | grep -F "application-label:'BPA QLĐT Engine Test'"
+          "$signer" verify dist/BPA-QLDT-Engine-Test.apk
+          "$aapt_bin" dump badging dist/BPA-QLDT-Engine-Test.apk | grep -F "package: name='vn.edu.phenikaa.better_phenikaa_schedule.qldtengine.test'"
+          "$aapt_bin" dump badging dist/BPA-QLDT-Engine-Test.apk | grep -F "application-label:'BPA QLĐT Engine Test'"
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
           name: qldt-engine-arm64-test-apk
           path: |
-            dist/BPA-QLĐT-Engine-Test.apk
+            dist/BPA-QLDT-Engine-Test.apk
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
