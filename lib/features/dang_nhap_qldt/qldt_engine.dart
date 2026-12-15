@@ -51,6 +51,21 @@ final class QldtEngine {
   QldtEngineSnapshot get snapshot => _snapshot;
   bool get isRunning => _snapshot.isRunning;
 
+  /// Returns whether a navigation belongs to the authenticated portal origin.
+  ///
+  /// Paths, query strings, fragments and page titles are intentionally ignored:
+  /// they are presentation details and may change without changing the API.
+  bool shouldProbePortal({
+    required String? url,
+    required String portalHost,
+    required bool authenticatedContext,
+  }) {
+    if (!authenticatedContext || url == null) return false;
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+        uri.host.toLowerCase() == portalHost.toLowerCase();
+  }
+
   /// Starts a run. Returns null when another run is already active.
   int? begin() {
     if (isRunning) return null;
