@@ -39,6 +39,18 @@ void main() {
       expect(engine.fail(run, 'LATE_ERROR'), isFalse);
     });
 
+    test('can recover when the portal runtime is temporarily unavailable', () {
+      final engine = QldtEngine();
+      final run = engine.begin()!;
+
+      expect(engine.move(run, QldtEnginePhase.checkingSession), isTrue);
+      expect(engine.move(run, QldtEnginePhase.waitingForPortal), isTrue);
+      expect(engine.move(run, QldtEnginePhase.checkingSession), isTrue);
+      expect(engine.move(run, QldtEnginePhase.fetchingRegistration), isTrue);
+      expect(engine.move(run, QldtEnginePhase.checkingSession), isTrue);
+      expect(engine.snapshot.phase, QldtEnginePhase.checkingSession);
+    });
+
     test('records safe failure codes and prevents further transitions', () {
       final engine = QldtEngine();
       final run = engine.begin()!;
