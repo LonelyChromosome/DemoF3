@@ -1,6 +1,9 @@
 name: QLDT Engine validation
 
 on:
+  push:
+    branches:
+      - feature/qldt-engine
   pull_request:
     branches:
       - main
