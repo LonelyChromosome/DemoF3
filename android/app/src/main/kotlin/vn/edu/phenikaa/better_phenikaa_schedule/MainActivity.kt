@@ -69,6 +69,7 @@ class MainActivity : FlutterActivity() {
         ExamChangeNotifier.recoverExisting(applicationContext)
         SyncStaleReminderScheduler.reconcile(applicationContext)
         configureDailySyncChannel(flutterEngine)
+        configureQldtEngineChannel(flutterEngine)
         BpaInlineSyncBridge(applicationContext, flutterEngine)
         configureQldtCredentialChannel(flutterEngine)
         configureWidgetSessionChannel(flutterEngine)
@@ -454,6 +455,22 @@ class MainActivity : FlutterActivity() {
                     File(cacheDir, "widget_v14_layers").deleteRecursively()
                     ExamChangeNotifier.clear(applicationContext)
                     WidgetRefreshCoordinator.refreshData(applicationContext)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun configureQldtEngineChannel(flutterEngine: FlutterEngine) {
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "better_phenikaa/qldt_engine",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "acquire" -> result.success(QldtNativeSyncGate.acquire())
+                "release" -> {
+                    QldtNativeSyncGate.release()
                     result.success(null)
                 }
                 else -> result.notImplemented()
