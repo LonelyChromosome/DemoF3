@@ -49,10 +49,6 @@ jobs:
             test/tracuu_api_test.dart \
             test/semester_sync_test.dart \
             test/semester_retention_test.dart
-      - name: Compile Android and run native unit tests
-        run: |
-          cd android
-          ./gradlew --no-daemon :app:testDebugUnitTest
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Upload debug APK
@@ -62,3 +58,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Compile Android and run native unit tests
+        run: |
+          cd android
+          ./gradlew --no-daemon :app:testDebugUnitTest
