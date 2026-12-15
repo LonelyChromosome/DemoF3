@@ -3,6 +3,41 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('QldtEngine', () {
+    test('recognizes the portal origin without depending on its page path', () {
+      final engine = QldtEngine();
+
+      for (final url in <String>[
+        'https://qldtbeta.phenikaa-uni.edu.vn/',
+        'https://qldtbeta.phenikaa-uni.edu.vn/dashboard',
+        'https://qldtbeta.phenikaa-uni.edu.vn/new/route?view=schedule#today',
+      ]) {
+        expect(
+          engine.shouldProbePortal(
+            url: url,
+            portalHost: 'qldtbeta.phenikaa-uni.edu.vn',
+            authenticatedContext: true,
+          ),
+          isTrue,
+        );
+      }
+      expect(
+        engine.shouldProbePortal(
+          url: 'https://login.microsoftonline.com/',
+          portalHost: 'qldtbeta.phenikaa-uni.edu.vn',
+          authenticatedContext: true,
+        ),
+        isFalse,
+      );
+      expect(
+        engine.shouldProbePortal(
+          url: 'https://qldtbeta.phenikaa-uni.edu.vn/dashboard',
+          portalHost: 'qldtbeta.phenikaa-uni.edu.vn',
+          authenticatedContext: false,
+        ),
+        isFalse,
+      );
+    });
+
     test('allows only one active run', () {
       final engine = QldtEngine();
 
