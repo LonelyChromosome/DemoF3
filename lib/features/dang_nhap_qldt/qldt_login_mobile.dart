@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/diagnostics/qldt_sync_diagnostics.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/diagnostics/verification_diagnostics.dart';
+import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_engine.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_login_result.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_models.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_native_transport.dart';
@@ -324,6 +325,8 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
   String? _pendingRegistrationRaw;
   String? _failureDiagnosticsJson;
   final List<String> _scheduleStages = <String>[];
+  final QldtEngine _engine = QldtEngine();
+  int? _engineRunId;
   int _syncEpoch = 0;
   int _registrationCompletionEpoch = -1;
   bool _registrationCompletionRunning = false;
@@ -380,6 +383,8 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
 
   void _abortInlineSync(String reason) {
     if (!widget.inlinePull || _inlineRouteClosing || !mounted) return;
+    _engine.cancel();
+    _engineRunId = null;
     _inlineRouteClosing = true;
     _inlineQldtFailure = reason;
     ++_syncEpoch; // Reject late results from the old JS registration/schedule.
@@ -401,6 +406,7 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
 
   @override
   void dispose() {
+    _engine.cancel();
     _readinessTimer?.cancel();
     _syncWatchdog?.cancel();
     _phaseTimer?.cancel();
@@ -826,6 +832,8 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
   }
 
   Future<void> _reload() async {
+    _engine.cancel();
+    _engineRunId = null;
     _readinessTimer?.cancel();
     _phaseTimer?.cancel();
     _syncWatchdog?.cancel();
@@ -894,9 +902,12 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
       return;
     }
 
-    final isPortalIndex =
-        uri.path.toLowerCase().endsWith('/conggiangvien/index.aspx');
-    if (!isPortalIndex) return;
+    // The portal route is not an integration contract. Any return to the
+    // authenticated QLDT origin may trigger a session probe; the engine
+    // decides readiness from the session/request capability, not a page path.
+    if (!_sawMicrosoftAuth && !widget.cachedSession && !widget.inlinePull) {
+      return;
+    }
 
     if (_sawMicrosoftAuth && !_portalInputLocked && mounted) {
       setState(() {
@@ -1242,6 +1253,8 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
 
   Future<void> _completeRegistration(int epoch, String raw) async {
     if (!mounted || !_syncing || epoch != _syncEpoch) return;
+    final runId = _engineRunId;
+    if (runId != null) _engine.move(runId, QldtEnginePhase.verifying);
     if (_registrationCompletionSucceeded || _registrationCompletionRunning) {
       return;
     }
@@ -1291,6 +1304,7 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
         const Duration(seconds: 10),
         epoch,
       );
+      if (runId != null) _engine.move(runId, QldtEnginePhase.committing);
       Future<void>? credentialSave;
       if (_submittedUsername != null && _submittedPassword != null) {
         credentialSave = _credentialChannel
@@ -1353,6 +1367,8 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
 
       _registrationCompletionSucceeded = true;
       _registrationCompletionRunning = false;
+      if (runId != null) _engine.complete(runId);
+      _engineRunId = null;
       if (!mounted) return;
 
       // Critical: PopScope currently blocks the login route while the portal is
@@ -1526,6 +1542,10 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
         _autoSyncStarted) {
       return;
     }
+    _engineRunId ??= _engine.begin();
+    final runId = _engineRunId;
+    if (runId == null) return;
+    _engine.move(runId, QldtEnginePhase.checkingSession);
     _sessionBootstrapRunning = true;
     _readinessTimer?.cancel();
     _readinessAttempt = 0;
@@ -1533,6 +1553,9 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
   }
 
   Future<void> _checkReady() async {
+    final runId = _engineRunId;
+    if (runId == null || !_engine.isCurrent(runId)) return;
+    _engine.move(runId, QldtEnginePhase.checkingSession);
     final controller = _controller;
     if (controller == null ||
         _portalSyncStarted ||
@@ -1597,6 +1620,7 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
       _readinessTimer?.cancel();
       _sessionTimer?.cancel();
       _nativeSession = session;
+      _engine.move(runId, QldtEnginePhase.fetchingRegistration);
       unawaited(_cacheNativeSession(session));
       unawaited(_rememberPortal(controller));
 
@@ -1623,6 +1647,9 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
     if (_portalSyncStarted || _syncing || _autoSyncStarted) return;
     _readinessAttempt += 1;
     if (_readinessAttempt >= 50) {
+      final runId = _engineRunId;
+      if (runId != null) _engine.fail(runId, 'SESSION_NOT_READY');
+      _engineRunId = null;
       if (widget.inlinePull) {
         _abortInlineSync('Phiên QLĐT không sẵn sàng. Hãy đăng nhập lại trong app.');
         return;
@@ -1653,6 +1680,13 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
   Future<void> _sync() async {
     final controller = _controller;
     if (controller == null || _syncing) return;
+    final runId = _engineRunId ?? _engine.begin();
+    if (runId == null) return;
+    _engineRunId = runId;
+    if (!_engine.move(runId, QldtEnginePhase.fetchingRegistration) &&
+        _engine.snapshot.phase != QldtEnginePhase.fetchingRegistration) {
+      return;
+    }
 
     final epoch = ++_syncEpoch;
     _currentPhase = null;
@@ -1746,6 +1780,8 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
     SemesterScheduleRange range,
   ) async {
     if (!mounted || !_syncing || epoch != _syncEpoch) return;
+    final runId = _engineRunId;
+    if (runId != null) _engine.move(runId, QldtEnginePhase.fetchingSchedule);
 
     _startPhase(QldtSyncPhase.schedule, const Duration(seconds: 12), epoch);
     setState(() => _status = 'Đang lấy lịch cá nhân...');
@@ -1943,6 +1979,9 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
 
   void _stopSync(int epoch, String status, {String code = 'FAILED'}) {
     if (!mounted || epoch != _syncEpoch) return;
+    final runId = _engineRunId;
+    if (runId != null) _engine.fail(runId, code);
+    _engineRunId = null;
     if (widget.inlinePull) {
       _abortInlineSync(status);
       return;
