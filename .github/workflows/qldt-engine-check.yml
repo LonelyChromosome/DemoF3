@@ -38,6 +38,7 @@ jobs:
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings \
             lib/features/dang_nhap_qldt/qldt_engine.dart \
+            lib/features/dang_nhap_qldt/qldt_sync_coordinator.dart \
             lib/features/dang_nhap_qldt/qldt_login_mobile.dart \
             lib/features/dang_nhap_qldt/qldt_native_transport.dart \
             lib/features/dang_nhap_qldt/tracuu_api.dart
