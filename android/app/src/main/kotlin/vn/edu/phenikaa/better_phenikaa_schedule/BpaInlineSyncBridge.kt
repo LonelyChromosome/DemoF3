@@ -30,7 +30,7 @@ internal class BpaInlineSyncBridge(context: Context, engine: FlutterEngine) {
             .setMethodCallHandler { call, reply ->
                 when (call.method) {
                     "run" -> {
-                        if (running) {
+                        if (running || !QldtNativeSyncGate.acquire()) {
                             reply.error("BUSY", "Đang chờ tác vụ QLĐT trước dừng.", null)
                         } else {
                             running = true
@@ -116,6 +116,7 @@ internal class BpaInlineSyncBridge(context: Context, engine: FlutterEngine) {
         } finally {
             active = null
             running = false
+            QldtNativeSyncGate.release()
         }
     }
 

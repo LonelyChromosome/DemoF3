@@ -15,6 +15,7 @@ import 'package:better_phenikaa_schedule/features/app_update/update_ui.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/diagnostics/qldt_sync_diagnostics.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/exam_period.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_login.dart';
+import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_engine.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_login_result.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_models.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/schedule_difference_sheet.dart';
@@ -868,6 +869,13 @@ class _AppRootState extends State<_AppRoot> with WidgetsBindingObserver {
   }
 
   Future<void> _loginOrSync() async {
+    await QldtEngine.runExclusive(
+      source: _data == null ? 'first_login' : 'account_sync',
+      operation: _loginOrSyncInternal,
+    );
+  }
+
+  Future<void> _loginOrSyncInternal() async {
     // Prevent original WebView sync from racing the new read-only pull sync.
     if (_inlineCommitting ||
         _inlineSyncPhase == PullSyncPhase.running ||
@@ -997,6 +1005,13 @@ class _AppRootState extends State<_AppRoot> with WidgetsBindingObserver {
   }
 
   Future<void> _runPullSync({bool silent = false}) async {
+    await QldtEngine.runExclusive(
+      source: 'pull_to_refresh',
+      operation: () => _runPullSyncInternal(silent: silent),
+    );
+  }
+
+  Future<void> _runPullSyncInternal({bool silent = false}) async {
     if (!mounted ||
         _data == null ||
         _syncing ||
