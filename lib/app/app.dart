@@ -15,7 +15,7 @@ import 'package:better_phenikaa_schedule/features/app_update/update_ui.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/diagnostics/qldt_sync_diagnostics.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/exam_period.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_login.dart';
-import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_sync_coordinator.dart';
+import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_engine.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_login_result.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_models.dart';
 import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/schedule_difference_sheet.dart';
@@ -869,9 +869,9 @@ class _AppRootState extends State<_AppRoot> with WidgetsBindingObserver {
   }
 
   Future<void> _loginOrSync() async {
-    await QldtSyncCoordinator.instance.run(
-      _data == null ? QldtSyncSource.firstLogin : QldtSyncSource.accountSync,
-      _loginOrSyncInternal,
+    await QldtEngine.runExclusive(
+      source: _data == null ? 'first_login' : 'account_sync',
+      operation: _loginOrSyncInternal,
     );
   }
 
@@ -1005,9 +1005,9 @@ class _AppRootState extends State<_AppRoot> with WidgetsBindingObserver {
   }
 
   Future<void> _runPullSync({bool silent = false}) async {
-    await QldtSyncCoordinator.instance.run(
-      QldtSyncSource.pullToRefresh,
-      () => _runPullSyncInternal(silent: silent),
+    await QldtEngine.runExclusive(
+      source: 'pull_to_refresh',
+      operation: () => _runPullSyncInternal(silent: silent),
     );
   }
 
