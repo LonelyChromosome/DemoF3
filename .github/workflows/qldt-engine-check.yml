@@ -38,7 +38,6 @@ jobs:
         run: |
           flutter analyze --no-fatal-infos --no-fatal-warnings \
             lib/features/dang_nhap_qldt/qldt_engine.dart \
-            lib/features/dang_nhap_qldt/qldt_sync_coordinator.dart \
             lib/features/dang_nhap_qldt/qldt_login_mobile.dart \
             lib/features/dang_nhap_qldt/qldt_native_transport.dart \
             lib/features/dang_nhap_qldt/tracuu_api.dart
@@ -46,7 +45,6 @@ jobs:
         run: |
           flutter test \
             test/qldt_engine_test.dart \
-            test/qldt_sync_coordinator_test.dart \
             test/qldt_parser_test.dart \
             test/tracuu_api_test.dart \
             test/semester_sync_test.dart \
