@@ -43,6 +43,15 @@ class QldtDailySyncWorker(
     private val syncToken: Long get() = inputData.getLong("sync_token", 0L)
 
     override fun doWork(): Result {
+        if (!QldtNativeSyncGate.acquire()) return Result.retry()
+        return try {
+            doWorkWithLease()
+        } finally {
+            QldtNativeSyncGate.release()
+        }
+    }
+
+    private fun doWorkWithLease(): Result {
         if (!inputData.getBoolean("manual", false)) {
             return Result.success()
         }
