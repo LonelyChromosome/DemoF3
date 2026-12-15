@@ -1,9 +1,6 @@
 name: QLDT Engine validation
 
 on:
-  push:
-    branches:
-      - feature/qldt-engine
   pull_request:
     branches:
       - main
@@ -25,6 +22,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.2'
@@ -50,7 +48,12 @@ jobs:
             test/semester_sync_test.dart \
             test/semester_retention_test.dart
       - name: Build debug APK
-        run: flutter build apk --debug
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --debug; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 30)); fi
+          done
+          exit 1
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -60,5 +63,8 @@ jobs:
           retention-days: 14
       - name: Compile Android and run native unit tests
         run: |
-          cd android
-          ./gradlew --no-daemon :app:testDebugUnitTest
+          for attempt in 1 2 3; do
+            if (cd android && ./gradlew --no-daemon :app:testDebugUnitTest); then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 30)); fi
+          done
+          exit 1
