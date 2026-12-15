@@ -3,6 +3,8 @@ import 'package:better_phenikaa_schedule/features/dang_nhap_qldt/qldt_engine.dar
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('QldtEngine', () {
     test('serializes all sync sources through one engine lock', () async {
       final entered = Completer<void>();
