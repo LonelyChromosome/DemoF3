@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 /// Owns the lifecycle of one QLĐT operation.
 ///
 /// UI, WebView callbacks and Android background workers must report events to
@@ -42,6 +44,56 @@ final class QldtEngineSnapshot {
 /// lifecycle, HTTP implementation or UI. Those are transport/presentation
 /// details; they must not become the engine's source of truth.
 final class QldtEngine {
+  static final QldtEngine shared = QldtEngine();
+  static const MethodChannel _nativeLock = MethodChannel(
+    'better_phenikaa/qldt_engine',
+  );
+  static bool _operationRunning = false;
+  static int _operationEpoch = 0;
+  static String? _activeOperation;
+
+  static bool get hasActiveOperation => _operationRunning;
+  static String? get activeOperation => _activeOperation;
+
+  /// The only entry point for foreground, widget and background QLĐT work.
+  /// Android's process-wide lease is shared with WorkManager and widget
+  /// workers, preventing two transports from running concurrently.
+  static Future<bool> runExclusive({
+    required String source,
+    required Future<void> Function() operation,
+  }) async {
+    if (_operationRunning) return false;
+    final epoch = ++_operationEpoch;
+    _operationRunning = true;
+    _activeOperation = source;
+    var nativeLease = false;
+    try {
+      try {
+        nativeLease = await _nativeLock.invokeMethod<bool>('acquire') ?? false;
+      } on MissingPluginException {
+        // Platforms without Android background workers use the Dart lock.
+        nativeLease = true;
+      }
+      if (!nativeLease || epoch != _operationEpoch) return false;
+      await operation();
+      return true;
+    } finally {
+      if (nativeLease) {
+        try {
+          await _nativeLock.invokeMethod<void>('release');
+        } on MissingPluginException {
+          // No native lock exists on this platform.
+        } on PlatformException {
+          // Never mask the original sync result with a release error.
+        }
+      }
+      if (epoch == _operationEpoch) {
+        _operationRunning = false;
+        _activeOperation = null;
+      }
+    }
+  }
+
   int _nextRunId = 0;
   QldtEngineSnapshot _snapshot = const QldtEngineSnapshot(
     runId: 0,
