@@ -897,15 +897,14 @@ class _QldtWebLoginScreenState extends State<_QldtWebLoginScreen>
       return;
     }
 
-    final uri = Uri.tryParse(url ?? '');
-    if (uri == null || uri.host.toLowerCase() != _qldtUri.host.toLowerCase()) {
-      return;
-    }
-
-    // The portal route is not an integration contract. Any return to the
-    // authenticated QLDT origin may trigger a session probe; the engine
-    // decides readiness from the session/request capability, not a page path.
-    if (!_sawMicrosoftAuth && !widget.cachedSession && !widget.inlinePull) {
+    // The engine recognizes the portal by origin plus authenticated context.
+    // A page path change must never block the session probe.
+    if (!_engine.shouldProbePortal(
+      url: url,
+      portalHost: _qldtUri.host,
+      authenticatedContext:
+          _sawMicrosoftAuth || widget.cachedSession || widget.inlinePull,
+    )) {
       return;
     }
 
