@@ -316,6 +316,7 @@ internal class HeadlessQldtSync(
     private var readinessAttempt = 0
     private var pageLoadRetries = 0
     private var pageRetryPending = false
+    private var portalRouteFallbackUsed = false
     private var authEmailSubmitted = false
     private var authPasswordSubmitted = false
 
@@ -467,6 +468,21 @@ internal class HeadlessQldtSync(
                 ) {
                     super.onReceivedHttpError(view, request, errorResponse)
                     if (request.isForMainFrame) {
+                        val failedUri = Uri.parse(request.url.toString())
+                        // A remembered portal path is only a navigation hint,
+                        // never a requirement. If the site retires that route,
+                        // retry the stable origin once before declaring sync dead.
+                        if (!portalRouteFallbackUsed &&
+                            failedUri.host == QLDT_HOST &&
+                            failedUri.path != "/" &&
+                            errorResponse.statusCode == 404) {
+                            portalRouteFallbackUsed = true
+                            sessionProbeStarted.set(false)
+                            readinessAttempt = 0
+                            stage.set("PORTAL_ROOT_FALLBACK")
+                            view.loadUrl(QLDT_URL)
+                            return
+                        }
                         complete(
                             Result.Failure(
                                 "QLĐT trả lỗi HTTP ${errorResponse.statusCode}.",
